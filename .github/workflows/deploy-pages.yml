@@ -1,0 +1,51 @@
+name: Deploy Spring Daybook to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure GitHub Pages
+        id: pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Stage static site
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+        run: |
+          mkdir -p _site/assets
+          cp index.html styles.css app.js cards.js _site/
+          cp assets/favicon.svg assets/apple-touch-icon.png assets/share-cover.jpg _site/assets/
+          SITE_URL="${SITE_URL%/}"
+          sed -i "s|content=\"assets/share-cover.jpg\"|content=\"${SITE_URL}/assets/share-cover.jpg\"|g" _site/index.html
+          sed -i "s|<meta property=\"og:type\" content=\"website\">|<meta property=\"og:type\" content=\"website\">\n  <meta property=\"og:url\" content=\"${SITE_URL}/\">|" _site/index.html
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
